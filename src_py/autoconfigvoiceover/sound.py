@@ -125,6 +125,46 @@ def _play_voice_event(event_name):
     return _originals['WW_eventGlobalPos'](event_name, pos)
 
 
+def _stop_message_voices():
+    """停止上一次消息绑定触发的语音（仅三类文本语音之间互相打断）。"""
+    global _active_message_sounds
+    sounds = _active_message_sounds
+    _active_message_sounds = []
+    for sound in sounds:
+        try:
+            sound.stop()
+        except Exception:
+            pass
+
+
+def _play_targets(targets):
+    """播放一次触发的全部目标事件。"""
+    if not targets:
+        return
+    for target in targets:
+        try:
+            _play_voice_event(target)
+        except Exception:
+            pass
+
+
+def _play_message_targets(targets):
+    """播放消息绑定语音：先打断上一次消息绑定语音。"""
+    global _active_message_sounds
+    if not targets:
+        return
+    _stop_message_voices()
+    sounds = []
+    for target in targets:
+        try:
+            sound = _play_voice_event(target)
+        except Exception:
+            sound = None
+        if sound is not None:
+            sounds.append(sound)
+    _active_message_sounds = sounds
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # BindingEngine —— AND 关键词匹配 → 附加语音事件
 # ═══════════════════════════════════════════════════════════════════════════
@@ -276,43 +316,39 @@ class BindingEngine(object):
         """
         if not self._enabled:
             return
-        targets = self.match(event_name)
-        for t in targets:
-            try:
-                _play_voice_event(t)
-            except Exception:
-                pass
+        _play_targets(self.match(event_name))
 
     def on_command(self, command_key):
-        """当玩家发送快捷指令时调用。匹配 cmd 规则并播放绑定音效。
-
-        由 hooks.py 的 _ReceivedCmdDecorator.getCommandText override
-        在 isSender() 分支中调用（仅玩家自己发送的指令触发）。
-
-        绑定目标走 _play_voice_event（3D 路径），确保字幕能正常触发。
-
-        :param command_key: i18n key，如 #ingame_gui:chat_shortcuts/affirmative
-        """
+        """玩家发送快捷指令时调用；与 on_message 共用 cmd 规则集。"""
         if not self._enabled or not self._cmd_rules:
             return
+        _play_targets(self._match_text_rules(command_key))
 
-        key_lower = command_key.lower()
+    def on_message(self, message_key):
+        """战斗消息文本显示时调用；与 on_command 共用 cmd 规则集。"""
+        if not self._enabled or not self._cmd_rules:
+            return
+        _play_message_targets(self._match_text_rules(message_key))
+
+    def _match_text_rules(self, text_key):
+        """按 cmd 规则匹配 i18n key，返回去重保序的目标事件列表。"""
+        key_lower = text_key.lower()
+        results = []
         for keywords, targets, strict in self._cmd_rules:
             if strict:
-                if all(k == key_lower for k in keywords):
-                    for t in targets:
-                        try:
-                            _play_voice_event(t)
-                        except Exception:
-                            pass
+                hit = all(k == key_lower for k in keywords)
             else:
-                # AND 逻辑：所有关键词必须包含在 i18n key 中
-                if all(k in key_lower for k in keywords):
-                    for t in targets:
-                        try:
-                            _play_voice_event(t)
-                        except Exception:
-                            pass
+                hit = all(k in key_lower for k in keywords)
+            if hit:
+                results.extend(targets)
+
+        seen = set()
+        unique = []
+        for target in results:
+            if target not in seen:
+                seen.add(target)
+                unique.append(target)
+        return unique
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -386,6 +422,7 @@ g_remapping_engine = RemappingEngine()
 # 文件内嵌的名称，供字幕等模块使用。
 _marker_listeners = []
 _active_voice_sound = None  # PySound | None —— 保持引用，防止播放被 GC 中断
+_active_message_sounds = []  # 消息绑定语音句柄（互相打断 + 防 GC）
 
 
 def add_marker_listener(callback):
@@ -493,7 +530,14 @@ def _on_active_voice_changed(active_voice):
       - 语音包无方案（内置语音/无文件/解析失败/空）→ 置空（load_dict({})
         或 load_data(None)），不做任何替换/绑定
     """
-    from .config import load_config
+    from .config import load_config, is_enabled
+    if not is_enabled():
+        g_remapping_engine.load_dict({})
+        g_binding_engine.load_data(None)
+        g_remapping_engine.set_enabled(False)
+        g_binding_engine.set_enabled(False)
+        _build_route_3d_events(None, {})
+        return
     se = load_config().get('settings', {})
 
     # ── 声音重映射 ──
@@ -847,7 +891,7 @@ def init():
 
 def fini():
     """卸载声音子系统，恢复所有被钩的 WWISE 函数。"""
-    global _voice_changed_registered, _marker_listeners, _active_voice_sound
+    global _voice_changed_registered, _marker_listeners, _active_voice_sound, _active_message_sounds
     if _voice_changed_registered:
         from autoconfigvoiceover.voices.active_voice import g_active_mgr
         g_active_mgr.onActiveVoiceChanged -= _on_active_voice_changed
@@ -855,3 +899,4 @@ def fini():
     _uninstall_remapping_hooks()
     _marker_listeners = []
     _active_voice_sound = None  # 释放语音句柄引用（不再尝试 stop）
+    _active_message_sounds = []

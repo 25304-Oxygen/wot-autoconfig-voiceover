@@ -152,6 +152,13 @@ class AutoConfigVoiceover(object):
         except Exception:
             logger.exception('消息通知模块初始化失败')
 
+        # ── 战斗消息声音绑定：加载面板映射 + 显示时触发 cmd 规则 ──
+        try:
+            from .message_binding import init as _msg_bind_init
+            _msg_bind_init()
+        except Exception:
+            logger.exception('消息声音绑定初始化失败')
+
         # ── 字幕系统：注册 View 设置（View 在进入战斗时由 battle 钩子加载）──
         try:
             from autoconfigvoiceover.subtitle.host import init_subtitle as _sub_init
@@ -238,6 +245,12 @@ class AutoConfigVoiceover(object):
             _notifier_fini()
         except Exception:
             pass
+        # 卸载消息声音绑定钩子
+        try:
+            from .message_binding import fini as _msg_bind_fini
+            _msg_bind_fini()
+        except Exception:
+            pass
         # 销毁字幕视图（战斗中退出时清理）
         try:
             from autoconfigvoiceover.subtitle.host import destroy_subtitle_view
@@ -302,14 +315,12 @@ class AutoConfigVoiceover(object):
         except Exception:
             pass
 
-        # 欢迎通知（在 save_all 之前：此时 repo 的 _saved_* 仍为
-        # 上次会话的历史数据，compute_diff 可正确对比增减；但统计
-        # 已在 init 阶段独立发送，此处仅发送欢迎消息）
-        from .notifier import send_welcome
+        # 欢迎通知：异步检查更新后再发（有总超时兜底）
+        from .update_checker import check_and_welcome
         se = load_config().get('settings', {})
         hotkey = se.get('hotkey', 'F10')
         hotkey_enabled = se.get('hotkeyEnabled', False)
-        send_welcome(self._is_mods_list_present, hotkey, hotkey_enabled)
+        check_and_welcome(self._is_mods_list_present, hotkey, hotkey_enabled)
 
         g_voice_repo.save_all()
 
