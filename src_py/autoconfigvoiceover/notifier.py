@@ -214,7 +214,7 @@ def send_voice_stats():
         logger.exception('发送语音统计消息失败')
 
 
-def send_welcome(mods_list_available, hotkey='F10', hotkey_enabled=True):
+def send_welcome(mods_list_available, hotkey='F10', hotkey_enabled=True, update_line=None):
     """登录后发送欢迎通知（onAccountBecomePlayer 时调用）。
 
     与语音统计分离：统计在 init 阶段先发送，本函数在登录完成后发送，
@@ -223,6 +223,7 @@ def send_welcome(mods_list_available, hotkey='F10', hotkey_enabled=True):
     :param mods_list_available: bool —— ModsListApi 是否可用
     :param hotkey: 当前配置的热键名（如 'F10'）
     :param hotkey_enabled: bool —— 是否已启用快捷键
+    :param update_line: 可选，追加到末尾的更新提示行
     """
     global _welcome_sent
     if _welcome_sent:
@@ -247,6 +248,8 @@ def send_welcome(mods_list_available, hotkey='F10', hotkey_enabled=True):
                 lines.append(l10n.text('notify/welcome_no_mods_no_hotkey'))
                 lines.append(l10n.text('notify/welcome_config_hint', CONFIG_FILE))
         lines.append(l10n.text('notify/welcome_footer', _get_acv_version()))
+        if update_line:
+            lines.append(update_line)
 
         body = '<br>'.join(lines)
         title = l10n.text('notify/welcome_title')
