@@ -201,7 +201,9 @@ experience.
         { "match": "vo_selected", "event": "vo_thanks", "strict": true }
     ],
     "cmd": [
-        { "match": "affirmative", "event": "vo_affirm" }
+        { "match": "affirmative", "event": "vo_affirm" },
+        { "match": "player_errors/cant_shoot/no_ammo", "event": "vo_no_ammo" },
+        { "match": ["player_messages/", "DEATH_FROM_SHOT_ENEMY_ENEMY"], "event": "vo_kill" }
     ]
 }
 ```
@@ -209,7 +211,7 @@ experience.
 | Key | Meaning |
 | :-- | :-- |
 | `sound` | Array of sound rules: triggered when the game plays a Wwise event |
-| `cmd` | Array of command rules: triggered when **you** send a quick command |
+| `cmd` | Array of text rules: triggered by four battle text kinds (quick commands / player_messages / vehicle_messages / player_errors) |
 | `match` | Keywords to match. A string or an array of strings; by default AND substring matching (case-insensitive) |
 | `event` | Event name(s) to play on a match; a single name or an array (all played in sequence) |
 | `strict` | Optional boolean. `true` requires the keyword to **exactly equal** the event name (useful for events/commands that share a prefix) |
@@ -221,6 +223,34 @@ Matching examples:
 - `"match": "affirmative"` (in `cmd`) → intercepts the client i18n key and
   matches if it contains `affirmative` (e.g. `#ingame_gui:chat_shortcuts/affirmative`).
 - Multiple rules can match at once → all target events play in rule order.
+
+### Four text kinds matchable by `cmd`
+
+| Kind | i18n key example |
+| :-- | :-- |
+| Quick command | `#ingame_gui:chat_shortcuts/affirmative` |
+| Player message | `#ingame_gui:player_messages/ALLY_HIT` |
+| Vehicle message | `#ingame_gui:vehicle_messages/DEVICE_CRITICAL_AT_RAMMING_SELF_SUICIDE` |
+| Player error | `#ingame_gui:player_errors/cant_shoot/gun_locked` |
+
+The match target is the i18n key actually used by the text
+(`#namespace:path/name`), **not** the panel XML code name. The mod builds the
+code-name → i18n-key map automatically while panels load.
+
+Notes:
+
+- Some texts in `vehicle_messages_panel.xml` (crew/own-vehicle damage) reference
+  `player_messages/`; keys under `#battle_royale:`, `#epic_battle:`, `#comp7:`
+  with the same path segment are matched too.
+- The death recap (`postmortem_messages/`) is not bound.
+- Prefer a full key, or at least a path segment such as
+  `player_errors/cant_shoot`; broad keywords like `gun`, `cant_shoot`, `enemy`
+  will match many texts.
+- `strict: true` only makes sense for a single full key.
+- Among the three text kinds (player_messages / vehicle_messages /
+  player_errors), a newly triggered bound voice interrupts the previous one
+  (same as the settings-page preview); quick commands and other sound bindings
+  do not take part in this interruption.
 
 Enable it by ticking **Allow sound binding** on the settings page.
 
