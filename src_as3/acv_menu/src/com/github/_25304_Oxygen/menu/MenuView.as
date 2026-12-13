@@ -126,6 +126,9 @@ package com.github._25304_Oxygen.menu
         /** 动画期间用户点击排队: {type: "expand"|"collapse"|"toggle", pageId: String} */
         private var _pendingClick:Object = null;
 
+        /** 插件启用状态（由 Python 初始状态推送同步） */
+        private var _pluginEnabled:Boolean = true;
+
         /** ESC 触发：正常折叠并保存状态后自动隐藏。 */
         private var _hideAfterCollapse:Boolean = false;
 
@@ -297,6 +300,7 @@ package com.github._25304_Oxygen.menu
             _semiContent.onButtonClick = _onSemiButtonClick;
             _semiContent.onCircleToggle = _onCircleToggle;
             _semiContent.onPanelToggle = _onPanelToggle;
+            _semiContent.setToggleEnabled(_pluginEnabled);
             _semiPanel.contentLayer.addChild(_semiContent);
 
             _semiPanelClip.addChild(_semiPanel);
@@ -746,6 +750,15 @@ package com.github._25304_Oxygen.menu
                 L.info("初始状态已恢复: " + targetState
                     + " (lastNonCollapsed=" + (_lastNonCollapsedState == ST_EXPANDED ? "EXPANDED" : "SEMI")
                     + " " + _lastNonCollapsedPageId + ")");
+            }
+
+            // ── 插件启用状态 ──
+            if (data.hasOwnProperty("enabled"))
+            {
+                _pluginEnabled = Boolean(data.enabled);
+                if (_semiContent)
+                    _semiContent.setToggleEnabled(_pluginEnabled);
+                L.info("插件启用状态已恢复: " + _pluginEnabled);
             }
         }
 
