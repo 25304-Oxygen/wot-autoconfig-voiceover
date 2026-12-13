@@ -15,6 +15,14 @@ from .logger import Logger
 logger = Logger('Menu')
 _flash_log = Logger('Flash')
 
+
+def _safe(func, *args, **kwargs):
+    try:
+        return func(*args, **kwargs)
+    except Exception:
+        logger.exception('执行 %s 失败', getattr(func, '__name__', func))
+        return None
+
 # ═════════════════════════════════════════════════════════════
 # View 注册标识符
 # ═════════════════════════════════════════════════════════════
@@ -490,61 +498,46 @@ class ACVMenuMeta(View):
         )
 
         set_enabled(enabled)
-        _cfg = load_config()
-        _se = _cfg.get('settings', {})
+        try:
+            cfg = load_config()
+        except Exception:
+            logger.exception('读取配置失败')
+            cfg = {}
+        se = cfg.get('settings', {})
 
-        if enabled:
-            # ── 启用：先装回声音钩子 → 恢复语音可见性 → 切回上次语音 → 开启引擎 ──
-            try:
-                _install_remapping_hooks()
-            except Exception:
-                logger.exception('启用时重装声音钩子失败')
-
-            _vs2.apply_voice_visibility(
-                show_ingame=_se.get('showIngameVoices', False),
-                show_outside=_se.get('showInstalledVoices', False))
-
-            vo = _cfg.get('voice', {})
-            saved_id = vo.get('currentVoiceId', 'default')
-            type_idx = vo.get('typeIndex', 0)
-            lang_idx = vo.get('langIndex', 0)
-            if saved_id and saved_id != 'default':
-                _vs2.switch_voice(saved_id, type_idx, lang_idx, silent=True)
-                logger.info('启用：已恢复语音 %s', saved_id)
+        try:
+            if enabled:
+                _safe(_install_remapping_hooks)
+                _safe(_vs2.apply_voice_visibility,
+                      show_ingame=se.get('showIngameVoices', False),
+                      show_outside=se.get('showInstalledVoices', False))
+                vo = cfg.get('voice', {})
+                saved_id = vo.get('currentVoiceId', 'default')
+                if saved_id and saved_id != 'default':
+                    _safe(_vs2.switch_voice, saved_id, vo.get('typeIndex', 0),
+                          vo.get('langIndex', 0), silent=True)
+                    logger.info('启用：已恢复语音 %s', saved_id)
+                else:
+                    _safe(_vs2.switch_voice, 'default', silent=True)
+                _safe(g_remapping_engine.set_enabled, se.get('soundRemap', True))
+                _safe(g_binding_engine.set_enabled, se.get('soundBind', True))
             else:
-                _vs2.switch_voice('default', silent=True)
-                logger.info('启用：无历史语音，保持 default')
+                _safe(_vs2.switch_voice, 'default', silent=True)
+                _safe(_vs2.reset_gender_default)
+                _safe(_vs2.apply_voice_visibility,
+                      show_ingame=False, show_outside=False)
+                _safe(g_remapping_engine.set_enabled, False)
+                _safe(g_binding_engine.set_enabled, False)
+                _safe(_uninstall_remapping_hooks)
+                _safe(self._destroy_subtitle)
+                logger.info('禁用：已切回 default，声音引擎已关闭，钩子已卸载')
+        finally:
+            _safe(save_config, {'settings': {'enabled': enabled}})
 
-            # 按用户开关恢复声音引擎
-            g_remapping_engine.set_enabled(_se.get('soundRemap', True))
-            g_binding_engine.set_enabled(_se.get('soundBind', True))
-        else:
-            # ── 禁用：切回 default → 还原性别默认 → 隐藏已知语音包 → 关闭引擎 → 卸载钩子 ──
-            _vs2.switch_voice('default', silent=True)
-            _vs2.reset_gender_default()
-            _vs2.apply_voice_visibility(
-                show_ingame=False, show_outside=False)
-
-            # 关闭声音引擎
-            g_remapping_engine.set_enabled(False)
-            g_binding_engine.set_enabled(False)
-
-            # 卸载 WWISE 钩子，恢复原始 C++ 函数
-            try:
-                _uninstall_remapping_hooks()
-            except Exception:
-                logger.exception('禁用时卸载声音钩子失败')
-
-            logger.info('禁用：已切回 default，声音引擎已关闭，钩子已卸载')
-
-        save_config({'settings': {'enabled': enabled}})
-        # 大圆翻转动画
         self.as_flipBigCircleS()
-        # 刷新语音包相关的全部 UI（图片 + 详情页）
         if enabled:
             refresh_voice_pack_ui()
 
-        # 启用/禁用通知（用户可见文本走词典）
         try:
             from .notifier import send_message
             from . import l10n
@@ -554,6 +547,11 @@ class ACVMenuMeta(View):
                 send_message(l10n.text('notify/disabled'))
         except Exception:
             logger.exception('发送启用/禁用通知失败')
+
+    @staticmethod
+    def _destroy_subtitle():
+        from autoconfigvoiceover.subtitle.host import destroy_subtitle_view
+        destroy_subtitle_view()
 
     # ── 语音切换页信号 ──
 
@@ -1071,12 +1069,13 @@ class MenuManager(object):
         if _view_instance is None:
             return
 
-        from .config import load_config
+        from .config import load_config, is_enabled
         try:
             cfg = load_config()
             _view_instance.as_setInitialStateS({
                 'position': cfg.get('position', {}),
                 'lastState': cfg.get('lastState', {}),
+                'enabled': is_enabled(),
             })
             logger.info('初始状态已推送')
         except Exception:
