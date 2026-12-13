@@ -155,6 +155,7 @@
     "notify/welcome_no_mods_no_hotkey": "ModsListAPI is missing; the hotkey is currently disabled",
     "notify/welcome_config_hint": "Install ModsList or edit/delete config.json to restore the hotkey (path: {0})",
     "notify/welcome_footer": "You can now manage and enable specific voice packs! Plugin version: v<b>{0}</b>",
+    "notify/update_available": "New version available ({0})",
     "notify/current_voice": "<font color=\"#cc9933\"><b>Current voice: </b></font><font color=\"#e0ffff\"><b>{0}</b></font>",
     "notify/stats_installed": "Installed voice packs: ",
     "notify/stats_installed_count": "Voice packs: ",

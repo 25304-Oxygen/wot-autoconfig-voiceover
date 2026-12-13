@@ -178,6 +178,7 @@
     "notify/welcome_no_mods_no_hotkey": "缺少 ModsListAPI，快速鍵目前處於停用狀態",
     "notify/welcome_config_hint": "請安裝 ModsList 或編輯／刪除 config.json 來恢復快速鍵功能（路徑：{0}）",
     "notify/welcome_footer": "你現在可以管理並啟用特定語音包了！插件目前版本：v<b>{0}</b>",
+    "notify/update_available": "有新版本可用 ({0})",
     "notify/current_voice": "<font color=\"#cc9933\"><b>目前語音：</b></font><font color=\"#e0ffff\"><b>{0}</b></font>",
     "notify/stats_installed": "已安裝的語音包：",
     "notify/stats_installed_count": "語音包：",

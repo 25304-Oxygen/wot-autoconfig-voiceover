@@ -429,6 +429,7 @@ UI_LABELS = {
     'notify/welcome_no_mods_no_hotkey': '缺少 ModsListAPI, 热键当前处于禁用状态',
     'notify/welcome_config_hint': '请安装 ModsList 或编辑/删除 config.json 来恢复热键功能（路径：{0}）',
     'notify/welcome_footer':    '你现在可以管理和启用特定语音包了！插件当前版本：v<b>{0}</b>',
+    'notify/update_available':  '有新版本可用 ({0})',
     'notify/current_voice':     '<font color="#cc9933"><b>当前语音：</b></font><font color="#e0ffff"><b>{0}</b></font>',
     'notify/stats_installed':   '已安装的语音包：',
     'notify/stats_installed_count': '语音包：',
