@@ -5,6 +5,21 @@
 所有四个排队策略共享此模块。
 """
 
+import sys
+
+if sys.version_info[0] >= 3:
+    basestring = str
+
+
+def _resolve_title_text(title_style, code, ignore_img=False):
+    """content 优先，缺失回退样式代号；图片样式默认不显示文本。"""
+    if not title_style or (not ignore_img and title_style.get('img', '')):
+        return ''
+    content = title_style.get('content')
+    if isinstance(content, basestring) and content:
+        return content
+    return code or ''
+
 
 def assemble_entry_data(entry, style, settings, offsets):
     """将 SubtitleEntry + SubtitleStyle → Flash 可消费的 dict。
@@ -43,12 +58,12 @@ def _assemble_concise(entry, base, style, offsets):
     title_style = style.get_tf_title(name_code if name_code else '')
     sm = style.get_simple_mode()
 
-    # 角色名后加全角冒号（展示层，不污染原始数据）
-    # 若标题样式为空字典 {}（用户标记"不显示该组件"）→ 角色名也隐藏
-    if len(title_style) == 0:
+    # 简洁模式是纯文本框，图片样式也按文本处理
+    if len(title_style) == 0 or not name_code:
         display_name = ''
     else:
-        display_name = (name_code + '：') if name_code else ''
+        name_text = _resolve_title_text(title_style, name_code, ignore_img=True)
+        display_name = (name_text + '：') if name_text else ''
 
     base['concise'] = {
         'name': display_name,
@@ -121,16 +136,16 @@ def _assemble_standard(entry, base, style, settings, offsets):
     if 'font_size' in tf_message:
         tf_message['size'] = tf_message['font_size']
 
-    # 标题文本: 样式代号即文本内容。
-    # 跳过条件: ①无代号 ②图片标题 ③空字典 {}（不显示）
+    # 标题文本: content 优先，缺省回退样式代号
     title_text = ''
     if entry.tf_title and not tf_title.get('img', '') and len(tf_title) > 0:
-        title_text = entry.tf_title
+        title_text = _resolve_title_text(tf_title, entry.tf_title)
 
     base['poster'] = poster
     base['background'] = background
     base['tf_title'] = tf_title
     base['tf_title']['text'] = title_text
+    tf_title.pop('content', None)   # content 仅组装用，不下发 AS3
     base['tf_message'] = dict(tf_message)
     base['tf_message']['text'] = entry.text
 

@@ -10,6 +10,7 @@
 
 import json
 import os
+import sys
 from collections import OrderedDict
 
 import ResMgr
@@ -17,6 +18,9 @@ import ResMgr
 from autoconfigvoiceover.constants import MY_SUBTITLES_FOLDER
 from autoconfigvoiceover.logger import Logger
 from autoconfigvoiceover.utils import load_vfs_json
+
+if sys.version_info[0] >= 3:
+    basestring = str
 
 logger = Logger('SubtitleLoader')
 
@@ -56,6 +60,7 @@ _CN_STYLE_ITEM = {
     '宽度':      'width',
     '字体':      'font',
     '对齐方式':  'align',
+    '文本内容':  'content',
     # 简洁模式子字段
     '正文宽度':     'msg_width',
     '正文位置':     'msg_position',
@@ -73,6 +78,7 @@ _EN_STYLE_ITEM = {
     'width':     'width',
     'font':      'font',
     'align':     'align',
+    'content':   'content',
     # 简洁模式子字段
     'msg_width':     'msg_width',
     'msg_position':  'msg_position',
@@ -308,6 +314,8 @@ class SubtitleStyle(object):
 
         # ── 第三步：逐字段合并（code 的有效值覆盖 default）──
         result = dict(default_resolved)
+        # content 是每个标题样式自身的文本，不继承 default
+        result.pop('content', None)
         for key, value in raw.items():
             # 空字符串视为"用户留空=无效"，保持 default 的值
             if value is not None and not (isinstance(value, basestring) and value == ''):
@@ -732,6 +740,14 @@ def _parse_style_section(raw, top_map, canonical_name, item_map, defaults,
                 item = {}
             else:
                 item = _translate(raw_item, item_map)
+                # content 仅标题样式支持，其他段写入会干扰图片类型判定
+                if 'content' in item:
+                    if canonical_name != 'tf_titles':
+                        item.pop('content')
+                    elif not isinstance(item['content'], basestring):
+                        logger.warn('样式段 %s 代号 %s 的文本内容必须为字符串，已忽略',
+                                    canonical_name, code)
+                        item.pop('content')
                 # 注意：不在此处补齐默认值。
                 # 补齐延迟到 SubtitleStyle._get_section() 消费时，
                 # 确保非 default 样式缺失/无效的字段能正确回退到 default
