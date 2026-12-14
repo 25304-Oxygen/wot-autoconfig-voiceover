@@ -60,9 +60,14 @@ def _new_setPlayerVehicle(original_func, self, vehiclePublicInfo, isPlayerVehicl
     if not is_enabled():
         return
 
+    # ── 字幕 View 不依赖 arena，尽早加载 ──
+    # arena 未就绪时本函数会提前 return，原先把加载放在末尾会导致
+    # 首帧 arena 缺失的本局永久没有字幕（且之后没有重试时机）。
+    _load_subtitle_view()
+
     arena = avatar_getter.getArena()
     if arena is None:
-        logger.debug('setPlayerVehicle: arena 尚未就绪，跳过语音守护和字幕加载')
+        logger.debug('setPlayerVehicle: arena 尚未就绪，跳过语音守护（字幕已发起加载）')
         return
 
     if self.specialVoice is None:
@@ -83,7 +88,6 @@ def _new_setPlayerVehicle(original_func, self, vehiclePublicInfo, isPlayerVehicl
             SoundGroups.g_instance.soundModes.setMode(mode_name)
 
     voice_switcher.reassert_gender()
-    _load_subtitle_view()
 
 
 @override(SpecialSoundCtrl, '_SpecialSoundCtrl__setSpecialVoice')
@@ -113,11 +117,18 @@ def _new_setSpecialVoice(original_func, self, params):
 
 
 def _load_subtitle_view():
-    """尝试加载字幕 View。"""
+    """尝试加载字幕 View，并确保字幕 Manager 就绪。
+
+    字幕渲染依赖 Manager（marker 监听器），而 Manager 的创建依赖
+    View `_populate` 时的 ActiveVoice 状态。两者都显式拉齐，避免
+    "有 View 无 Manager"导致的对局内无字幕。
+    """
     try:
-        from autoconfigvoiceover.subtitle.host import ensure_subtitle_view
+        from autoconfigvoiceover.subtitle.host import (
+            ensure_subtitle_view, ensure_subtitle_manager)
         ensure_subtitle_view()
-        logger.debug('字幕 View 加载流程完成')
+        ensure_subtitle_manager()
+        logger.debug('字幕 View / Manager 加载流程完成')
     except Exception:
         logger.exception('字幕 View 加载失败')
 

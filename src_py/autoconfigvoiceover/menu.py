@@ -477,7 +477,26 @@ class ACVMenuMeta(View):
         """Flash MenuView 完成 onPopulate，可以安全推送页面数据。"""
         _ = msg  # 无参信号——msg 仅供统一分发接口的参数位
         logger.info('收到 Flash 就绪信号，开始推送设置数据')
+        self._ensure_subtitle()
         _menu_manager._push_settings_data()
+
+    @staticmethod
+    def _ensure_subtitle():
+        """面板打开时显式确保字幕 View / Manager 就绪。
+
+        字幕能否渲染取决于 Manager（marker 监听器）是否存在：
+        对局开始时 ActiveVoice 若因场景切换丢失/被污染，View 的
+        `_init_manager` 会跳过建 Manager。此前只有 VoiceSwitchPage
+        数据加载里的自愈逻辑会顺带补建（表现为"打开一次面板才恢复"，
+        且只在本次会话首次打开时生效）。这里把它变成确定的修复时机。
+        """
+        try:
+            from autoconfigvoiceover.subtitle.host import (
+                ensure_subtitle_view, ensure_subtitle_manager)
+            ensure_subtitle_view()
+            ensure_subtitle_manager()
+        except Exception:
+            logger.exception('菜单打开时确保字幕系统失败')
 
     def _on_menu_hidden(self, msg):
         """ESC 折叠完成，Flash 已自设 visible=False，同步 Python 状态。"""
