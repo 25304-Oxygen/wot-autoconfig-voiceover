@@ -58,8 +58,10 @@ def _assemble_concise(entry, base, style, offsets):
     title_style = style.get_tf_title(name_code if name_code else '')
     sm = style.get_simple_mode()
 
-    # 简洁模式是纯文本框，图片样式也按文本处理
-    if len(title_style) == 0 or not name_code:
+    # 简洁模式是纯文本框，图片样式也按文本处理。
+    # 句子未指定标题样式时同样允许默认样式的 content 生效
+    # （_resolve_title_text 无 content 时回退 code，空 code 仍得到空串）。
+    if len(title_style) == 0:
         display_name = ''
     else:
         name_text = _resolve_title_text(title_style, name_code, ignore_img=True)
@@ -92,7 +94,8 @@ def _assemble_standard(entry, base, style, settings, offsets):
     """标准模式：四层完整渲染数据。
 
     poster / background / tf_title / tf_message 各自独立样式。
-    tf_title 的文本 = 样式代号（除非样式含 img 路径→则为图片标题，文本留空）。
+    tf_title 的文本 = content 字段优先，缺省回退样式代号
+    （样式含 img 路径→图片标题，文本留空）。
     """
     poster = dict(style.get_poster(entry.poster))
     background = dict(style.get_background(entry.background))
@@ -136,9 +139,11 @@ def _assemble_standard(entry, base, style, settings, offsets):
     if 'font_size' in tf_message:
         tf_message['size'] = tf_message['font_size']
 
-    # 标题文本: content 优先，缺省回退样式代号
+    # 标题文本: content 优先，缺省回退样式代号。
+    # 句子未指定标题样式（entry.tf_title 为空）时走默认样式解析——
+    # 默认样式通过 content 字段定义文本时应能正常渲染。
     title_text = ''
-    if entry.tf_title and not tf_title.get('img', '') and len(tf_title) > 0:
+    if not tf_title.get('img', '') and len(tf_title) > 0:
         title_text = _resolve_title_text(tf_title, entry.tf_title)
 
     base['poster'] = poster
